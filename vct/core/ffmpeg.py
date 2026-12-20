@@ -4,6 +4,7 @@ import os
 import subprocess
 
 from ..paths import FFMPEG
+from ..log import log
 
 __all__ = ['FFMPEG', 'FFError', 'run', 'ffmpeg_version', 'CREATE_NO_WINDOW']
 
@@ -20,16 +21,21 @@ def run(args, timeout=180, loglevel='error'):
     只有无法启动或超时才抛 FFError；ffmpeg 自己报错由调用方看 returncode。
     """
     cmd = [FFMPEG, '-hide_banner', '-loglevel', loglevel] + [str(a) for a in args]
+    log('run: ' + ' '.join(cmd))
     try:
         proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               timeout=timeout, creationflags=CREATE_NO_WINDOW)
     except subprocess.TimeoutExpired:
+        log('timeout after %ds' % timeout)
         raise FFError('ffmpeg 执行超时（%d 秒）' % timeout)
     except OSError as exc:
+        log('cannot start: %s' % exc)
         raise FFError('无法启动 ffmpeg（%s）：%s' % (FFMPEG, exc))
-    return (proc.returncode,
-            proc.stdout.decode('utf-8', 'replace'),
-            proc.stderr.decode('utf-8', 'replace'))
+    out = proc.stdout.decode('utf-8', 'replace')
+    err = proc.stderr.decode('utf-8', 'replace')
+    detail = ' | '.join(line.strip() for line in (err or out).splitlines() if line.strip())
+    log('rc=%d %s' % (proc.returncode, detail[-800:]))
+    return proc.returncode, out, err
 
 
 def ffmpeg_version():

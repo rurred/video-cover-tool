@@ -49,7 +49,13 @@ def probe(path, timeout=60):
         raise FFError('不是 ffmpeg 能识别的视频文件')
     match = DURATION_RE.search(text)
     if not match:
-        raise FFError('取不到视频时长，无法处理')
+        low = text.lower()
+        if 'permission denied' in low or 'access is denied' in low:
+            raise FFError('没有读取权限，ffmpeg 打不开这个视频\n\n'
+                          '它可能属于管理员账号，或被安全软件拦住了。\n'
+                          '把它复制到自己的文件夹里再试，或者用「以管理员身份运行」打开本程序。')
+        raise FFError('取不到视频时长，无法处理：%s'
+                      % (text.strip().splitlines()[-1] if text.strip() else 'ffmpeg 没有输出信息'))
     duration = (int(match.group(1)) * 3600
                 + int(match.group(2)) * 60
                 + float(match.group(3)))

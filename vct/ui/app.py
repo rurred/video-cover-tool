@@ -11,9 +11,10 @@ from tkinter import filedialog, messagebox, ttk
 from .. import config as cfgmod
 from ..core import history
 from ..core.extract import extract_frame
-from ..core.ffmpeg import FFError, ffmpeg_version
+from ..core.ffmpeg import FFMPEG, FFError, ffmpeg_version
 from ..core.probe import probe
 from ..core.write import write_cover
+from ..log import log, log_path
 from .filmstrip import FilmStrip
 from .util import fmt, hhmmss, human_size, open_in_explorer
 
@@ -54,6 +55,9 @@ class App(object):
         self.tmpdir = tempfile.mkdtemp(prefix='vct_')
 
         self._build()
+        log('启动：user=%s cwd=%s temp=%s tmpdir=%s ffmpeg=%s(%s)' % (
+            os.environ.get('USERNAME', '?'), os.getcwd(), tempfile.gettempdir(),
+            self.tmpdir, FFMPEG, ffmpeg_version() or '不可用'))
         self.root.protocol('WM_DELETE_WINDOW', self.on_close)
         self.root.after(60, self._pump)
         self.root.after(200, self._selfcheck)
@@ -187,6 +191,7 @@ class App(object):
         menubar.add_cascade(label='工具', menu=tool_menu)
 
         help_menu = tk.Menu(menubar, tearoff=0)
+        help_menu.add_command(label='打开日志', command=self.open_log)
         help_menu.add_command(label='关于', command=self.about)
         menubar.add_cascade(label='帮助', menu=help_menu)
 
@@ -336,7 +341,8 @@ class App(object):
         if err:
             self.preview_img = None
             self._show_hint('这一帧取不出来\n\n' + err[-400:], '#ff9a9a')
-            self.status.config(text='取帧失败，可以换个时间点，或点「重新预览」')
+            self.status.config(text='取帧失败，可以换个时间点，或点「重新预览」'
+                                    '（日志：%s）' % log_path())
             return
         try:
             img = tk.PhotoImage(file=path)
@@ -516,6 +522,16 @@ class App(object):
             '给本地视频挑一帧当封面，无损写回容器（不重编码）。\n'
             'MIT License · ffmpeg %s\n'
             '拖拽支持：%s' % (ffmpeg_version() or '未找到', '已启用' if HAVE_DND else '未安装 tkinterdnd2'))
+
+    def open_log(self):
+        """打开排错日志；没有就先生成一行环境信息。"""
+        path = log_path()
+        if not os.path.isfile(path):
+            log('打开日志（尚无记录）：ffmpeg=%s' % (ffmpeg_version() or '未找到'))
+        try:
+            os.startfile(path)
+        except Exception as exc:
+            messagebox.showinfo('日志位置', '%s\n\n（%s）' % (path, exc))
 
     def _selfcheck(self):
         if not ffmpeg_version():

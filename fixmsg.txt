@@ -1,0 +1,13 @@
+诊断改进：把 ffmpeg 的真实报错和日志露出来
+
+之前取帧失败只提示「ffmpeg 没有输出画面」，把 Permission denied 之类
+真正的原因吞掉了，用户只能靠猜。
+
+- 新增 vct/log.py：所有 ffmpeg 调用（命令、返回码、stderr 摘要）和启动
+  环境（用户、CWD、TEMP、ffmpeg 路径）写到 %APPDATA%\VCT\vct.log，超过
+  1MB 自动轮转，IO 异常一律静默。
+- extract._try_plans：改用 ffmpeg 的 stderr 最后一行为错误详情，并对
+  Permission denied / 文件损坏给出能照着做的建议。
+- probe：读不到时长时带上 ffmpeg 原话，权限问题单独提示。
+- GUI：「帮助 → 打开日志」；取帧失败时状态栏显示日志路径。
+- 新增测试：stderr 透传 + 权限提示。

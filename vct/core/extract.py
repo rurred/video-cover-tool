@@ -17,6 +17,25 @@ def _is_jpeg(path):
     return path.lower().endswith(('.jpg', '.jpeg'))
 
 
+def _last_line(text):
+    lines = [line.strip() for line in (text or '').splitlines() if line.strip()]
+    return lines[-1] if lines else ''
+
+
+def _hint(text):
+    """把 ffmpeg 的英文报错翻译成用户能照着做的建议。"""
+    low = (text or '').lower()
+    if ('permission denied' in low or 'access is denied' in low
+            or '拒绝访问' in (text or '')):
+        return ('没有读取权限：这个视频可能属于管理员账号，或被安全软件拦住了。\n'
+                '把它复制到自己的文件夹里再试，或者用「以管理员身份运行」打开本程序。')
+    if 'no such file' in low or 'invalid argument' in low:
+        return 'ffmpeg 打不开这个路径，检查文件是否还在、路径里有没有异常字符。'
+    if 'moov atom not found' in low or 'invalid data' in low:
+        return '这个文件可能没下载完整，或者根本不是标准视频。'
+    return ''
+
+
 def _try_plans(plans, out, timeout):
     """依次尝试，留下第一个非空输出。返回 (ok, err_text)。"""
     last = ''
@@ -27,13 +46,19 @@ def _try_plans(plans, out, timeout):
             except OSError:
                 pass
         try:
-            run(args, timeout=timeout)
+            rc, _stdout, stderr = run(args, timeout=timeout)
         except FFError as exc:
             last = str(exc)
             continue
         if os.path.isfile(out) and os.path.getsize(out) > 0:
             return True, ''
-        last = last or 'ffmpeg 没有输出画面'
+        detail = _last_line(stderr)
+        if not detail:
+            detail = 'ffmpeg 没有输出画面（返回码 %d）' % rc
+        last = detail
+        extra = _hint(detail)
+        if extra:
+            last = detail + '\n\n' + extra
     return False, last
 
 

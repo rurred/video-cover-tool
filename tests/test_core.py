@@ -156,6 +156,24 @@ class CoreTests(unittest.TestCase):
         for path in files:
             self.assertGreater(os.path.getsize(path), 100)
 
+    # ---------- 报错可读性 ----------
+    def test_extract_reports_ffmpeg_stderr(self):
+        """ffmpeg 失败时要把 stderr 的原话带出来，而不是只报「没有输出画面」。"""
+
+        def fake_run(args, timeout=180, loglevel='error'):
+            return 1, '', "file.mp4: Permission denied\n"
+
+        original = extract.run
+        extract.run = fake_run
+        try:
+            ok, err = extract.extract_frame(self.video, 1.0,
+                                            os.path.join(self.tmp, 'none.png'))
+        finally:
+            extract.run = original
+        self.assertFalse(ok)
+        self.assertIn('Permission denied', err)
+        self.assertIn('没有读取权限', err)
+
 
 if __name__ == '__main__':
     unittest.main()
