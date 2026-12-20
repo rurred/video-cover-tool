@@ -27,3 +27,5 @@ _report*.csv
 .idea/
 .DS_Store
 Thumbs.db
+.venv*/
+.venv/

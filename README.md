@@ -17,15 +17,26 @@
 - **撤销**：写之前自动备份，一条命令回到原样
 - **命令行**：GUI 能干的事，`vct` 命令都能干，方便塞进脚本
 
+手把手步骤、以及“换完封面文件夹预览没变”“.mov 被跳过”这类常见疑问，都在 **[上手教程](docs/TUTORIAL.md)** 里。
+
 ## 安装
 
-需要 Python 3.8+ 和 ffmpeg。
+需要 Python 3.8+ 和 ffmpeg。**不装也能直接用**：
 
 ```bash
 git clone https://github.com/rurred/video-cover-tool.git
 cd video-cover-tool
-pip install -e .
+python -m vct
 ```
+
+想装成 `vct` 命令（需要 pip ≥ 21.3、setuptools ≥ 61）：
+
+```bash
+python -m pip install -U pip setuptools
+python -m pip install -e .
+```
+
+> 老版本 pip 会报 `File "setup.py" or "setup.cfg" not found`——它还不认 `pyproject.toml` 里的项目元数据。升级 pip，或者继续用 `python -m vct`。
 
 ffmpeg 的找法，按顺序：
 
