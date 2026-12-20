@@ -181,6 +181,16 @@ class CoreTests(unittest.TestCase):
         self.assertTrue(ok, err)
         self.assertGreater(os.path.getsize(out), 100)
 
+    def test_extract_honours_requested_size(self):
+        """指定的宽高等比缩放要生效（缩放参数必须排在输出地址之前）。"""
+        out = os.path.join(self.tmp, 'sized.png')
+        ok, err = extract.extract_frame(self.video, 1.0, out, width=160, height=160)
+        self.assertTrue(ok, err)
+        head = open(out, 'rb').read(33)
+        width = int.from_bytes(head[16:20], 'big')
+        height = int.from_bytes(head[20:24], 'big')
+        self.assertEqual((width, height), (160, 120))
+
     def test_extract_reports_io_error_hint(self):
         """ffmpeg 写不了文件时，提示要指向安全软件白名单。"""
 

@@ -85,18 +85,26 @@ def extract_frame(video, t, out, width=0, height=0, quality=2, timeout=180):
     """
     vf = _scale_filter(width, height)
     if _is_jpeg(out):
-        tail = ['-frames:v', '1', '-an', '-sn', '-map', '0:V:0',
-                '-c:v', 'mjpeg', '-q:v', str(int(quality))]
+        codec = ['-c:v', 'mjpeg', '-q:v', str(int(quality))]
     else:
-        tail = ['-frames:v', '1', '-an', '-sn', '-map', '0:V:0', '-c:v', 'png']
-    tail += ['-f', 'image2pipe', '-']
-    head = ['-ss', '%.3f' % max(0.0, t), '-i', video]
+        codec = ['-c:v', 'png']
+    stamp = '%.3f' % max(0.0, t)
 
-    plans = [head + tail + (['-vf', vf] if vf else [])]
+    def build(fast_seek=True, scaled=True):
+        """输入定位（快）/ 输出定位（准）两种取法，缩放参数必须在输出地址之前。"""
+        if fast_seek:
+            args = ['-ss', stamp, '-i', video]
+        else:
+            args = ['-i', video, '-ss', stamp]
+        args += ['-frames:v', '1', '-an', '-sn', '-map', '0:V:0'] + codec
+        if scaled and vf:
+            args += ['-vf', vf]
+        return args + ['-f', 'image2pipe', '-']
+
+    plans = [build(True, True)]
     if vf:
-        plans.append(head + tail)
-    plans.append(['-i', video, '-ss', '%.3f' % max(0.0, t)] + tail
-                 + (['-vf', vf] if vf else []))
+        plans.append(build(True, False))
+    plans.append(build(False, True))
     return _try_plans(plans, out, timeout)
 
 

@@ -50,6 +50,8 @@ class App(object):
         self._scale_active = False  # 只有用户真的在拖刻度时才让 Scale 改时间
         self.preview_img = None
         self.hint = None
+        self.shown_img = None
+        self._resize_job = None
         self.q = []
         self.busy = False
         self.tmpdir = tempfile.mkdtemp(prefix='vct_')
@@ -364,11 +366,45 @@ class App(object):
         width = max(1, self.canvas.winfo_width())
         height = max(1, self.canvas.winfo_height())
         if self.preview_img is not None:
-            self.canvas.create_image(width // 2, height // 2, image=self.preview_img)
+            shown = self._fit(self.preview_img, width, height)
+            self.shown_img = shown
+            self.canvas.create_image(width // 2, height // 2, image=shown)
+            self._maybe_refetch(width, height)
         elif self.hint:
             text, color = self.hint
             self.canvas.create_text(width // 2, height // 2, text=text, fill=color,
                                     width=max(240, width - 60), justify='center', font=FONT)
+
+    def _fit(self, img, width, height):
+        """把画面等比缩到画布内，避免超出边界（或比画布小得离谱）。"""
+        iw, ih = img.width(), img.height()
+        if iw <= 0 or ih <= 0 or width <= 2 or height <= 2:
+            return img
+        if iw <= width and ih <= height:
+            return img
+        factor = min(float(width) / iw, float(height) / ih)
+        if factor >= 1.0:
+            return img
+        subsample = max(1, int(1.0 / factor + 0.999))
+        if subsample <= 1:
+            return img
+        return img.subsample(subsample, subsample)
+
+    def _maybe_refetch(self, width, height):
+        """窗口放大后画面会显得小：等用户停下来再按新尺寸重取一帧。"""
+        img = self.preview_img
+        if img is None or not self.video or self.busy:
+            return
+        if width < img.width() * 1.4 and height < img.height() * 1.4:
+            return
+        if self._resize_job:
+            self.canvas.after_cancel(self._resize_job)
+        self._resize_job = self.canvas.after(450, self._refetch_preview)
+
+    def _refetch_preview(self):
+        self._resize_job = None
+        if self.video and not self.busy:
+            self.goto(self.current_t)
 
     # ---------------- 动作 ----------------
     def _set_busy(self, busy, text=''):
