@@ -160,19 +160,45 @@ class CoreTests(unittest.TestCase):
     def test_extract_reports_ffmpeg_stderr(self):
         """ffmpeg 失败时要把 stderr 的原话带出来，而不是只报「没有输出画面」。"""
 
-        def fake_run(args, timeout=180, loglevel='error'):
-            return 1, '', "file.mp4: Permission denied\n"
+        def fake_run_bytes(args, timeout=180, loglevel='error'):
+            return 1, b'', "file.mp4: Permission denied\n"
 
-        original = extract.run
-        extract.run = fake_run
+        original = extract.run_bytes
+        extract.run_bytes = fake_run_bytes
         try:
             ok, err = extract.extract_frame(self.video, 1.0,
                                             os.path.join(self.tmp, 'none.png'))
         finally:
-            extract.run = original
+            extract.run_bytes = original
         self.assertFalse(ok)
         self.assertIn('Permission denied', err)
         self.assertIn('没有读取权限', err)
+
+    def test_extract_survives_blocked_temp_writes(self):
+        """画面走管道时，ffmpeg 不需要往临时目录写文件，取帧照常成功。"""
+        out = os.path.join(self.tmp, 'piped.png')
+        ok, err = extract.extract_frame(self.video, 1.0, out, width=120)
+        self.assertTrue(ok, err)
+        self.assertGreater(os.path.getsize(out), 100)
+
+    def test_extract_reports_io_error_hint(self):
+        """ffmpeg 写不了文件时，提示要指向安全软件白名单。"""
+
+        def fake_run_bytes(args, timeout=180, loglevel='error'):
+            return 1, b'', ('[image2 @ 0001] Could not open file : '
+                            r'C:\Users\DELL\AppData\Local\Temp\vct_x\a.png'
+                            '\nav_interleaved_write_frame(): I/O error\n')
+
+        original = extract.run_bytes
+        extract.run_bytes = fake_run_bytes
+        try:
+            ok, err = extract.extract_frame(self.video, 1.0,
+                                            os.path.join(self.tmp, 'io.png'))
+        finally:
+            extract.run_bytes = original
+        self.assertFalse(ok)
+        self.assertIn('I/O error', err)
+        self.assertIn('安全软件', err)
 
 
 if __name__ == '__main__':

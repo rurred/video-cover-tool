@@ -2,6 +2,7 @@
 """批量处理。"""
 import os
 import threading
+import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -17,6 +18,8 @@ class BatchDialog(tk.Toplevel):
         self.running = False
         self.stop_flag = False
         self.q = []
+        self.current_t0 = None
+        self.done_count = 0
 
         self.title('批量处理')
         self.geometry('820x660')
@@ -175,6 +178,8 @@ class BatchDialog(tk.Toplevel):
         files = list(self.files)
         self.running = True
         self.stop_flag = False
+        self.current_t0 = time.time()
+        self.done_count = 0
         self.btn_start.config(state='disabled')
         self.btn_stop.config(state='normal')
         self.progress.config(maximum=len(files), value=0)
@@ -182,7 +187,7 @@ class BatchDialog(tk.Toplevel):
         self._log('开始：%d 个文件，规则 %s' % (len(files), rule))
 
         def on_start(index, total, path):
-            self.q.append(('start', os.path.basename(path)))
+            self.q.append(('start', index, os.path.basename(path)))
 
         def on_done(index, total, result):
             self.q.append(('done', index, result))
@@ -203,18 +208,25 @@ class BatchDialog(tk.Toplevel):
         while self.q:
             item = self.q.pop(0)
             if item[0] == 'start':
-                self._log('→ %s' % item[1])
+                self.current_t0 = time.time()
+                self._log('→ %s' % item[2])
             elif item[0] == 'done':
                 _, index, result = item
                 name = os.path.basename(result.get('path', ''))
                 ok = result.get('ok')
                 message = result.get('error') or ''
+                self.done_count = index + 1
+                self.current_t0 = None
                 self.progress.config(value=index + 1)
                 self.count_label.config(text='%d / %d' % (index + 1, len(self.files)))
                 self._log(('  ✓ ' if ok else '  ✗ ') + name + ('  ' + message if message else ''))
             elif item[0] == 'finished':
                 self.running = False
+                self.current_t0 = None
                 self.btn_start.config(state='normal')
                 self.btn_stop.config(state='disabled')
                 self._log('全部结束')
+        if self.running and self.current_t0:
+            self.count_label.config(text='%d / %d  · 当前已用 %ds' % (
+                self.done_count, len(self.files), int(time.time() - self.current_t0)))
         self.after(100, self._poll)

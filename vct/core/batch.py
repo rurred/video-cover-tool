@@ -8,6 +8,7 @@ from . import candidates
 from .extract import extract_cover_jpg
 from .ffmpeg import FFError
 from .history import snapshot
+from ..log import log
 from .probe import probe
 from .write import write_cover
 
@@ -65,6 +66,7 @@ def process_one(video, rule='fixed', value=300.0, mode='overwrite',
         t = pick_time(video, info, rule, value)
         result['t'] = t
     except FFError as exc:
+        log('probe failed: %s -> %s' % (video, exc))
         result['error'] = str(exc)
         return result
 
@@ -76,6 +78,7 @@ def process_one(video, rule='fixed', value=300.0, mode='overwrite',
         cover = os.path.join(tmpdir, 'cover_%d.jpg' % (abs(hash(video)) % 100000))
         ok, err = extract_cover_jpg(video, t, cover, timeout=timeout)
         if not ok:
+            log('extract failed: %s @%.1fs -> %s' % (video, t, err))
             result['error'] = '取帧失败：%s' % err
             return result
         if backup:
@@ -83,7 +86,9 @@ def process_one(video, rule='fixed', value=300.0, mode='overwrite',
         target = write_cover(video, cover, mode=mode, backup=backup, timeout=timeout)
         result['ok'] = True
         result['target'] = target
+        log('cover ok: %s @%.1fs' % (video, t))
     except FFError as exc:
+        log('write failed: %s -> %s' % (video, exc))
         result['error'] = str(exc)
     finally:
         if own_tmp:
@@ -108,12 +113,15 @@ def run_batch(files, rule='fixed', value=300.0, mode='overwrite', backup=True,
     try:
         for index, video in enumerate(files):
             if should_stop and should_stop():
+                log('batch stopped by user at %d/%d' % (index, total))
                 break
+            log('batch %d/%d start: %s' % (index + 1, total, video))
             if on_start:
                 on_start(index, total, video)
             result = process_one(video, rule=rule, value=value, mode=mode,
                                  backup=backup, tmpdir=tmpdir, timeout=timeout)
             results.append(result)
+            log('batch %d/%d done: ok=%s' % (index + 1, total, result['ok']))
             if on_done:
                 on_done(index, total, result)
     finally:

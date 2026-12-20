@@ -37,8 +37,9 @@ def probe(path, timeout=60):
     if not os.path.isfile(path):
         raise FFError('文件不存在：%s' % path)
     try:
-        proc = subprocess.run([FFMPEG, '-hide_banner', '-i', path],
+        proc = subprocess.run([FFMPEG, '-hide_banner', '-nostdin', '-i', path],
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              stdin=subprocess.DEVNULL,
                               timeout=timeout, creationflags=CREATE_NO_WINDOW)
     except subprocess.TimeoutExpired:
         raise FFError('读取视频信息超时：%s' % os.path.basename(path))

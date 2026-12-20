@@ -11,6 +11,19 @@ from .probe import probe
 KNOWN_BAD = ('.mov',)
 
 
+def _write_error(text):
+    """把「写不进去」这类报错翻译成能照着做的建议。"""
+    detail = (text or '').strip()[-500:]
+    low = detail.lower()
+    if ('permission denied' in low or 'access is denied' in low
+            or 'i/o error' in low or 'could not open file' in low):
+        return ('写不了文件：多半是 360、卡巴斯基这类安全软件拦住了 ffmpeg，'
+                '或者这个文件夹没有写入权限。\n'
+                '把本程序所在的文件夹加进杀毒软件的「信任 / 白名单」，'
+                '或者用「以管理员身份运行」再试。\n\n' + detail)
+    return detail
+
+
 def _same_dir_temp(target):
     """在目标同目录建一个不会被 muxer 猜错的临时文件名。"""
     folder = os.path.dirname(os.path.abspath(target)) or '.'
@@ -30,7 +43,7 @@ def attach_cover(video, cover_path, out_path, timeout=900):
             '-c', 'copy', '-disposition:v:1', 'attached_pic', out_path]
     rc, out, err = run(args, timeout=timeout)
     if rc != 0 or not os.path.isfile(out_path) or os.path.getsize(out_path) == 0:
-        raise FFError((err or out or 'ffmpeg 写封面失败').strip()[-500:])
+        raise FFError(_write_error(err or out or 'ffmpeg 写封面失败'))
     return out_path
 
 
@@ -55,7 +68,7 @@ def detach_cover(video, out_path, timeout=900):
             '-c', 'copy', out_path]
     rc, out, err = run(args, timeout=timeout)
     if rc != 0 or not os.path.isfile(out_path) or os.path.getsize(out_path) == 0:
-        raise FFError((err or out or 'ffmpeg 剥离封面失败').strip()[-500:])
+        raise FFError(_write_error(err or out or 'ffmpeg 剥离封面失败'))
 
 
 def replace_with(video, new_file, backup_original=None):

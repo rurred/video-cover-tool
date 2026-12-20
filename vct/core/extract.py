@@ -1,8 +1,12 @@
 # -*- coding: utf-8 -*-
-"""取帧：三级回退，始终只挑真实视频流（排除已内嵌的封面图）。"""
+"""取帧：三级回退，始终只挑真实视频流（排除已内嵌的封面图）。
+
+画面统一走管道（-f image2pipe 输出到 stdout），由 Python 写盘：
+安全软件常拦截未签名 ffmpeg.exe 往临时目录写文件，走管道可绕开这一限制。
+"""
 import os
 
-from .ffmpeg import run, FFError
+from .ffmpeg import run_bytes, FFError
 
 
 def _scale_filter(width=0, height=0):
@@ -25,6 +29,9 @@ def _last_line(text):
 def _hint(text):
     """把 ffmpeg 的英文报错翻译成用户能照着做的建议。"""
     low = (text or '').lower()
+    if 'i/o error' in low or 'could not open file' in low:
+        return ('写不了临时画面文件：多半是 360、卡巴斯基一类的安全软件拦住了 ffmpeg。\n'
+                '把本程序所在文件夹加进杀毒软件的「信任 / 白名单」，或者用「以管理员身份运行」再试。')
     if ('permission denied' in low or 'access is denied' in low
             or '拒绝访问' in (text or '')):
         return ('没有读取权限：这个视频可能属于管理员账号，或被安全软件拦住了。\n'
@@ -36,22 +43,31 @@ def _hint(text):
     return ''
 
 
+def _save(out, data):
+    """把字节写到目标文件；失败时给出可读的原因。"""
+    try:
+        with open(out, 'wb') as fh:
+            fh.write(data)
+    except OSError as exc:
+        return '写不了画面文件 %s：%s' % (os.path.basename(out), exc)
+    return ''
+
+
 def _try_plans(plans, out, timeout):
-    """依次尝试，留下第一个非空输出。返回 (ok, err_text)。"""
+    """依次尝试，第一个拿到非空画面就写盘。返回 (ok, err_text)。"""
     last = ''
     for args in plans:
-        if os.path.exists(out):
-            try:
-                os.remove(out)
-            except OSError:
-                pass
         try:
-            rc, _stdout, stderr = run(args, timeout=timeout)
+            rc, data, stderr = run_bytes(args, timeout=timeout)
         except FFError as exc:
             last = str(exc)
             continue
-        if os.path.isfile(out) and os.path.getsize(out) > 0:
-            return True, ''
+        if data:
+            problem = _save(out, data)
+            if not problem:
+                return True, ''
+            last = problem
+            continue
         detail = _last_line(stderr)
         if not detail:
             detail = 'ffmpeg 没有输出画面（返回码 %d）' % rc
@@ -68,16 +84,19 @@ def extract_frame(video, t, out, width=0, height=0, quality=2, timeout=180):
     回退顺序：输入定位+缩放 → 输入定位无缩放 → 输出定位（慢但兼容性最好）。
     """
     vf = _scale_filter(width, height)
-    tail = ['-frames:v', '1', '-an', '-sn', '-map', '0:V:0', '-y']
     if _is_jpeg(out):
-        tail += ['-q:v', str(int(quality))]
+        tail = ['-frames:v', '1', '-an', '-sn', '-map', '0:V:0',
+                '-c:v', 'mjpeg', '-q:v', str(int(quality))]
+    else:
+        tail = ['-frames:v', '1', '-an', '-sn', '-map', '0:V:0', '-c:v', 'png']
+    tail += ['-f', 'image2pipe', '-']
     head = ['-ss', '%.3f' % max(0.0, t), '-i', video]
 
-    plans = [head + tail + (['-vf', vf] if vf else []) + [out]]
+    plans = [head + tail + (['-vf', vf] if vf else [])]
     if vf:
-        plans.append(head + tail + [out])
+        plans.append(head + tail)
     plans.append(['-i', video, '-ss', '%.3f' % max(0.0, t)] + tail
-                 + (['-vf', vf] if vf else []) + [out])
+                 + (['-vf', vf] if vf else []))
     return _try_plans(plans, out, timeout)
 
 
