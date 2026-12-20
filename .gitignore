@@ -1,0 +1,29 @@
+# 程序本身
+ffmpeg.exe
+ffprobe.exe
+bin/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# 测试与临时产物
+_smoke.py
+_t*.py
+_run_ui.py
+_shot.png
+*.bak
+test_out/
+_report*.csv
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
