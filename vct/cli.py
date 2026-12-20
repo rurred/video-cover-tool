@@ -5,7 +5,7 @@ import os
 import sys
 import tempfile
 
-from . import __version__
+from . import __version__, force_utf8_console
 from .core import batch, candidates, history
 from .core.extract import extract_cover_jpg, extract_frame
 from .core.ffmpeg import FFError, ffmpeg_version
@@ -162,6 +162,7 @@ def build_parser():
 
 
 def main(argv=None):
+    force_utf8_console()
     parser = build_parser()
     args = parser.parse_args(argv)
     if not getattr(args, 'func', None):

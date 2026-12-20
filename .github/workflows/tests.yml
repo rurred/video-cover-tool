@@ -11,8 +11,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        python-version: ['3.8', '3.12']
+        include:
+          # ubuntu-latest 已经没有 Python 3.8，3.8 只在 22.04 上验证
+          - os: ubuntu-22.04
+            python-version: '3.8'
+          - os: ubuntu-latest
+            python-version: '3.12'
+          - os: windows-latest
+            python-version: '3.8'
+          - os: windows-latest
+            python-version: '3.12'
     steps:
       - uses: actions/checkout@v4
 

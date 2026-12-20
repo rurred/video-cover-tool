@@ -2,6 +2,7 @@
 """命令行测试：跑真实的 vct 子命令，检查输出与文件状态。"""
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -72,6 +73,16 @@ class CliTests(unittest.TestCase):
 
     def test_missing_file(self):
         self.assertEqual(cli.main(['info', os.path.join(self.tmp, 'nope.mp4')]), 1)
+
+    def test_chinese_output_survives_narrow_console(self):
+        """PIPE/控制台是 cp1252 等窄编码时，中文输出不能抛 UnicodeEncodeError。"""
+        env = dict(os.environ)
+        env['PYTHONIOENCODING'] = 'cp1252'
+        env['PYTHONPATH'] = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        proc = subprocess.run([sys.executable, '-m', 'vct', 'info', self.video],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+        self.assertEqual(proc.returncode, 0,
+                         proc.stderr.decode('utf-8', 'replace'))
 
 
 if __name__ == '__main__':

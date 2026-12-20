@@ -3,8 +3,11 @@
 import os
 import sys
 
+from . import force_utf8_console
+
 
 def main(argv=None):
+    force_utf8_console()
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] in ('-h', '--help'):
         from .cli import main as cli_main
