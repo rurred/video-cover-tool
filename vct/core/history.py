@@ -6,7 +6,7 @@ import os
 import time
 
 from ..paths import user_config_dir
-from .ffmpeg import run, FFError
+from .ffmpeg import run_bytes, FFError
 from .probe import probe
 from .write import attach_cover_verified, detach_cover, replace_with, _same_dir_temp
 
@@ -51,10 +51,20 @@ def _write_index(entries):
 
 def _pick_cover_stream(video, out_png, timeout=120):
     """把已内嵌的封面图单独抽出来（不重编码主视频）。"""
-    args = ['-y', '-i', video, '-map', '0:v', '-map', '-0:V',
-            '-frames:v', '1', out_png]
-    rc, out, err = run(args, timeout=timeout)
-    return rc == 0 and os.path.isfile(out_png) and os.path.getsize(out_png) > 0
+    args = ['-i', video, '-map', '0:v', '-map', '-0:V',
+            '-frames:v', '1', '-an', '-sn', '-c:v', 'png',
+            '-f', 'image2pipe', '-']
+    rc, data, err = run_bytes(args, timeout=timeout)
+    if not data:
+        return False
+    try:
+        part = out_png + '.part'
+        with open(part, 'wb') as fh:
+            fh.write(data)
+        os.replace(part, out_png)
+    except (IOError, OSError):
+        return False
+    return os.path.getsize(out_png) > 0
 
 
 def snapshot(video):

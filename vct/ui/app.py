@@ -4,6 +4,7 @@ import os
 import shutil
 import tempfile
 import threading
+import time
 
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
@@ -232,6 +233,16 @@ class App(object):
         self.status.config(text='拖进来的是文件夹或非视频文件')
 
     def load(self, path):
+        # 文件对话框里双击会把这个文件回调两次，重复载入只会白跑一遍取帧
+        now = time.time()
+        try:
+            same = bool(path) and bool(self.video) and \
+                os.path.abspath(path) == self.video
+        except (AttributeError, TypeError):
+            same = False
+        if same and now - getattr(self, '_last_load_at', 0.0) < 1.0:
+            return
+        self._last_load_at = now
         try:
             info = probe(path)
         except FFError as exc:
@@ -240,6 +251,7 @@ class App(object):
         self.video = os.path.abspath(path)
         self.duration = info.duration
         self.covers = info.covers
+        log('open %s dur=%.2f covers=%d' % (self.video, info.duration, info.covers))
         self.path_label.config(text=self.video)
         self.cover_label.config(
             text='已内嵌封面' if info.covers else '无封面',
