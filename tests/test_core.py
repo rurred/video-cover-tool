@@ -17,6 +17,16 @@ from vct.core.ffmpeg import FFMPEG, FFError, ffmpeg_version  # noqa: E402
 
 HAVE_FFMPEG = bool(ffmpeg_version())
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SAFE_TMP = os.path.join(ROOT, '.testtmp')
+
+
+def temp_dir(prefix='vct_test_'):
+    """在项目目录下开临时目录：%TEMP% 经常被安全软件拦住 ffmpeg 写入。"""
+    if not os.path.isdir(SAFE_TMP):
+        os.makedirs(SAFE_TMP)
+    return tempfile.mkdtemp(prefix=prefix, dir=SAFE_TMP)
+
 
 def make_video(path, seconds=3, size='320x240'):
     """合成一段带音轨的测试视频（mpeg4，任何 ffmpeg 构建都有）。"""
@@ -36,7 +46,7 @@ class CoreTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp(prefix='vct_test_')
+        cls.tmp = temp_dir('vct_test_')
         cls.video = make_video(os.path.join(cls.tmp, 'src.mp4'))
 
     @classmethod
@@ -190,6 +200,21 @@ class CoreTests(unittest.TestCase):
         width = int.from_bytes(head[16:20], 'big')
         height = int.from_bytes(head[20:24], 'big')
         self.assertEqual((width, height), (160, 120))
+
+    def test_extract_fits_inside_thumb_box(self):
+        """缩略图外框按宽高同时限制，横竖两种比例都不会超出格子。"""
+        for name, size in (('wide.png', (176, 96)), ('square.png', (120, 120))):
+            out = os.path.join(self.tmp, name)
+            ok, err = extract.extract_frame(self.video, 1.0, out,
+                                            width=size[1], height=size[1])
+            self.assertTrue(ok, err)
+            head = open(out, 'rb').read(33)
+            width = int.from_bytes(head[16:20], 'big')
+            height = int.from_bytes(head[20:24], 'big')
+            self.assertLessEqual(width, size[1])
+            self.assertLessEqual(height, size[1])
+            self.assertTrue(width == size[1] or height == size[1],
+                            '至少有一边贴满格子：%dx%d' % (width, height))
 
     def test_extract_reports_io_error_hint(self):
         """ffmpeg 写不了文件时，提示要指向安全软件白名单。"""

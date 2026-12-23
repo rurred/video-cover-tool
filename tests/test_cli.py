@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from tests.test_core import HAVE_FFMPEG, make_video          # noqa: E402
+from tests.test_core import HAVE_FFMPEG, make_video, temp_dir  # noqa: E402
 from vct import cli                                           # noqa: E402
 from vct.core.ffmpeg import ffmpeg_version                    # noqa: E402
 from vct.core.probe import probe                              # noqa: E402
@@ -20,7 +20,7 @@ class CliTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp(prefix='vct_cli_')
+        cls.tmp = temp_dir('vct_cli_')
 
     @classmethod
     def tearDownClass(cls):

@@ -14,15 +14,18 @@ class FilmStrip(tk.Frame):
     """固定 24 格缩略图。每格记录自己的矩形与时间，点击做命中测试。"""
 
     THUMB_W = 176
+    THUMB_H = 96          # 缩略图外框：宽高都受限，竖屏视频也不会被裁掉
     COUNT = 24
     GAP = 6
+    PAD = 6
 
     def __init__(self, master, on_seek=None, on_ready=None):
         tk.Frame.__init__(self, master)
         self.on_seek = on_seek
         self.on_ready = on_ready
 
-        self.canvas = tk.Canvas(self, height=118, bg='#1b1b1b', highlightthickness=0)
+        self.canvas = tk.Canvas(self, height=self.THUMB_H + 2 * self.PAD + 4,
+                                bg='#1b1b1b', highlightthickness=0)
         self.bar = ttk.Scrollbar(self, orient='horizontal', command=self.canvas.xview)
         self.canvas.configure(xscrollcommand=self.bar.set)
         self.canvas.grid(row=0, column=0, sticky='nsew')
@@ -73,7 +76,8 @@ class FilmStrip(tk.Frame):
                     return
                 t = index * self.step
                 out = os.path.join(tmpdir, 'th_%d_%d.png' % (token, index))
-                ok, _ = extract_frame(path, t, out, width=self.THUMB_W, timeout=120)
+                ok, _ = extract_frame(path, t, out, width=self.THUMB_W,
+                                      height=self.THUMB_H, timeout=120)
                 self._q.append(('thumb', token, index, out if ok else '', t))
             self._q.append(('done', token, 0, '', 0.0))
 
@@ -123,16 +127,22 @@ class FilmStrip(tk.Frame):
         except Exception:
             return
         width, height = img.width(), img.height()
-        x = 6 + index * (width + self.GAP)
-        y = 6
+        slot_x = self.PAD + index * (self.THUMB_W + self.GAP)
+        center_x = slot_x + self.THUMB_W // 2
+        center_y = self.PAD + self.THUMB_H // 2
+        x = center_x - width // 2
+        y = center_y - height // 2
         self.canvas.create_rectangle(x - 2, y - 2, x + width + 2, y + height + 2,
                                      fill='#ffffff', outline='#3c3c3c', tags=('cell',))
         self.canvas.create_image(x, y, image=img, anchor='nw', tags=('cell',))
         self.canvas.create_text(x + 2, y + height - 2, text=fmt(t), anchor='sw',
                                 fill='#ffd400', font=('Consolas', 8), tags=('cell',))
         self._imgs.append(img)
-        self.thumbs[index] = (t, x - 2, y - 2, x + width + 2, y + height + 2)
-        self.canvas.configure(scrollregion=(0, 0, 12 + index * (width + self.GAP) + width, 118))
+        self.thumbs[index] = (t, slot_x, self.PAD, slot_x + self.THUMB_W,
+                              self.PAD + self.THUMB_H)
+        self.canvas.configure(scrollregion=(
+            0, 0, 2 * self.PAD + self.COUNT * (self.THUMB_W + self.GAP),
+            self.THUMB_H + 2 * self.PAD))
         if self.sel_t is not None:
             self.mark(self.sel_t)
         if self.hover_index == index:
