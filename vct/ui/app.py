@@ -52,6 +52,7 @@ class App(object):
         self.hint = None
         self.shown_img = None
         self._resize_job = None
+        self._req_size = (0, 0)
         self.q = []
         self.busy = False
         self.tmpdir = tempfile.mkdtemp(prefix='vct_')
@@ -295,6 +296,7 @@ class App(object):
         self._show_hint('正在取第 %s 帧…' % fmt(t))
         width = max(320, self.canvas.winfo_width() - 4)
         height = max(200, self.canvas.winfo_height() - 4)
+        self._req_size = (width, height)
         video = self.video
 
         def work():
@@ -354,7 +356,7 @@ class App(object):
             return
         self.preview_img = img
         self._redraw_preview()
-        self.status.config(text='正在预览 %s' % fmt(t))
+        self.status.config(text='当前画面 %s（%d×%d）' % (fmt(t), img.width(), img.height()))
 
     def _show_hint(self, text, color='#8a8a8a'):
         self.hint = (text, color)
@@ -391,11 +393,12 @@ class App(object):
         return img.subsample(subsample, subsample)
 
     def _maybe_refetch(self, width, height):
-        """窗口放大后画面会显得小：等用户停下来再按新尺寸重取一帧。"""
+        """窗口明显放大后才按新尺寸重取一帧；用「上次请求的尺寸」比，避免死循环。"""
         img = self.preview_img
         if img is None or not self.video or self.busy:
             return
-        if width < img.width() * 1.4 and height < img.height() * 1.4:
+        req_w, req_h = self._req_size
+        if width < req_w * 1.3 and height < req_h * 1.3:
             return
         if self._resize_job:
             self.canvas.after_cancel(self._resize_job)
